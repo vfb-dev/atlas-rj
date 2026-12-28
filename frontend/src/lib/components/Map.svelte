@@ -26,9 +26,26 @@
 		map.once('load', () => {
 			// Carrega os dados dos bairros
 			map.addSource('bairros', {
-				type: 'geojson',
-				data: '/bairros.geojson',
-				attribution: 'Bairros © Prefeitura do Rio / IPP'
+			type: 'geojson',
+			data: '/bairros.geojson',
+			promoteId: 'codbairro',
+			attribution: 'Bairros © Prefeitura do Rio / IPP'
+			});
+
+			// Mostra a cor só no bairro sob o cursor
+			map.addLayer({
+				id: 'area-bairros',
+				type: 'fill',
+				source: 'bairros',
+				paint: {
+					'fill-color': '#0284c7',
+					'fill-opacity': [
+						'case',
+						['==', ['feature-state', 'hover'], true],
+						0.35,
+						0
+					]
+				}
 			});
 
 			// Desenha o contorno dos bairros
@@ -43,8 +60,39 @@
 			});
 		});
 
-		// Remove o mapa quando o componente é destruído
-		return () => map.remove();
+		let bairroAtual: string | number | undefined;
+
+		// Remove o destaque anterior
+		function limparDestaque() {
+			if (bairroAtual === undefined) return;
+
+			map.removeFeatureState(
+				{ source: 'bairros', id: bairroAtual },
+				'hover'
+			);
+
+			bairroAtual = undefined;
+		}
+
+		// Destaca o bairro sob o mouse
+		map.on('mousemove', 'area-bairros', (evento) => {
+			const id = evento.features?.[0]?.id;
+
+			// Evita atualizar o mesmo bairro
+			if (id === undefined || id === bairroAtual) return;
+
+			limparDestaque();
+
+			map.setFeatureState(
+				{ source: 'bairros', id },
+				{ hover: true }
+			);
+
+			bairroAtual = id;
+		});
+
+		// Remove o destaque ao sair dos bairros
+		map.on('mouseleave', 'area-bairros', limparDestaque);
 	});
 </script>
 
