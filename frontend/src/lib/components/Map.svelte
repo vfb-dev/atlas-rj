@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl';
+	import { Map as MapLibreMap, NavigationControl, setWorkerUrl, Popup } from 'maplibre-gl';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -60,11 +60,21 @@
 			});
 		});
 
+		// Cria o popup com o nome do bairro
+		const popup = new Popup({
+			closeButton: false,
+			closeOnClick: false,
+			offset: 12
+		});
+
 		let bairroAtual: string | number | undefined;
 
 		// Remove o destaque anterior
 		function limparDestaque() {
 			if (bairroAtual === undefined) return;
+
+			// Esconde o nome do bairro
+    		popup.remove();
 
 			map.removeFeatureState(
 				{ source: 'bairros', id: bairroAtual },
@@ -76,19 +86,26 @@
 
 		// Destaca o bairro sob o mouse
 		map.on('mousemove', 'area-bairros', (evento) => {
-			const id = evento.features?.[0]?.id;
+			const bairro = evento.features?.[0];
 
 			// Evita atualizar o mesmo bairro
-			if (id === undefined || id === bairroAtual) return;
+			if (bairro?.id === undefined || bairro.id === bairroAtual) return;
 
 			limparDestaque();
 
+			bairroAtual = bairro.id;
+
 			map.setFeatureState(
-				{ source: 'bairros', id },
+				{ source: 'bairros', id: bairroAtual },
 				{ hover: true }
 			);
 
-			bairroAtual = id;
+			// Mostra o nome e acompanha o cursor
+			popup
+				.setText(bairro.properties.nome)
+				.setLngLat(evento.lngLat)
+				.addTo(map)
+				.trackPointer();
 		});
 
 		// Remove o destaque ao sair dos bairros
