@@ -22,6 +22,27 @@
 		// Adiciona controles de zoom e rotação
 		map.addControl(new NavigationControl(), 'top-right');
 
+		// Espera o mapa carregar
+		map.once('load', () => {
+			// Carrega os dados dos bairros
+			map.addSource('bairros', {
+				type: 'geojson',
+				data: '/bairros.geojson',
+				attribution: 'Bairros © Prefeitura do Rio / IPP'
+			});
+
+			// Desenha o contorno dos bairros
+			map.addLayer({
+				id: 'limites-bairros',
+				type: 'line',
+				source: 'bairros',
+				paint: {
+					'line-color': '#0369a1',
+					'line-width': 1.25
+				}
+			});
+		});
+
 		// Remove o mapa quando o componente é destruído
 		return () => map.remove();
 	});
