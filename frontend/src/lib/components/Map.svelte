@@ -19,11 +19,17 @@
 			style: 'https://tiles.openfreemap.org/styles/positron'
 		});
 
-		// Adiciona controles de zoom e rotação
-		map.addControl(new NavigationControl(), 'top-right');
+		// Cria o popup que será usado para mostrar o nome do bairro
+		const popup = new Popup({
+			closeButton: false,
+			closeOnClick: false,
+			offset: 12
+		});
 
-		// Espera o mapa carregar
-		map.once('load', () => {
+		let activeNeighborhoodId: string | number | undefined;
+		
+		// Adiciona as camadas de bairros ao mapa
+		function addNeighborhoodLayers() {
 			// Carrega os dados dos bairros
 			map.addSource('bairros', {
 			type: 'geojson',
@@ -58,58 +64,74 @@
 					'line-width': 1.25
 				}
 			});
-		});
+		}
 
-		// Cria o popup com o nome do bairro
-		const popup = new Popup({
-			closeButton: false,
-			closeOnClick: false,
-			offset: 12
-		});
-
-		let bairroAtual: string | number | undefined;
-
-		// Remove o destaque anterior
-		function limparDestaque() {
-			if (bairroAtual === undefined) return;
-
-			// Esconde o nome do bairro
-    		popup.remove();
+		// Remove o destaque do bairro ativo e esconde o popup
+		function clearHighlight() {
+			if (activeNeighborhoodId === undefined) return;
 
 			map.removeFeatureState(
-				{ source: 'bairros', id: bairroAtual },
+				{ source: 'bairros', id: activeNeighborhoodId },
 				'hover'
 			);
 
-			bairroAtual = undefined;
+			popup.remove();
+			activeNeighborhoodId = undefined;
 		}
 
-		// Destaca o bairro sob o mouse
-		map.on('mousemove', 'area-bairros', (evento) => {
-			const bairro = evento.features?.[0];
+		// Destaca o bairro sob o cursor e mostra o popup com o nome
+		function highlightNeighborhood(
+			id: string | number, 
+			name: string, 
+			lngLat: [number,number]
+		) {
+			clearHighlight();
 
-			// Evita atualizar o mesmo bairro
-			if (bairro?.id === undefined || bairro.id === bairroAtual) return;
-
-			limparDestaque();
-
-			bairroAtual = bairro.id;
+			activeNeighborhoodId = id;
 
 			map.setFeatureState(
-				{ source: 'bairros', id: bairroAtual },
+				{ source: 'bairros', id: activeNeighborhoodId },
 				{ hover: true }
 			);
 
 			// Mostra o nome e acompanha o cursor
 			popup
-				.setText(bairro.properties.nome)
-				.setLngLat(evento.lngLat)
+				.setText(name)
+				.setLngLat(lngLat)
 				.addTo(map)
 				.trackPointer();
+		}
+		
+		// Adiciona controles de zoom e rotação
+		map.addControl(new NavigationControl(), 'top-right');
+		
+		// Inicializa as camadas quando o mapa carregar
+		map.once('load', addNeighborhoodLayers);
+
+		// Destaca o bairro sob o mouse
+		map.on('mousemove', 'area-bairros', (event) => {
+			const feature = event.features?.[0];
+			const id = feature?.id;
+			const name = feature?.properties?.nome;
+
+			// Evita destacar o mesmo bairro novamente
+			if (id === undefined || id === activeNeighborhoodId) return;
+
+			// Destaca o bairro e mostra o popup com o nome
+			highlightNeighborhood(id, name ?? 'Bairro', [
+				event.lngLat.lng,
+				event.lngLat.lat
+			]);
 		});
 
 		// Remove o destaque ao sair dos bairros
-		map.on('mouseleave', 'area-bairros', limparDestaque);
+		map.on('mouseleave', 'area-bairros', clearHighlight);
+
+		// Limpa os recursos quando o componente for destruído
+		return () => {
+			popup.remove();
+			map.remove();
+		};
 	});
 </script>
 
