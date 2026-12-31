@@ -31,14 +31,27 @@
 			offset: 12
 		});
 
-		let activeNeighborhoodId: string | number | undefined;
+		let activeFeature: {
+			source: string;
+			id: string | number;
+		} | undefined;
 
 		// Adiciona as camadas do estado do RJ
 		function addStateLayers() {
 			map.addSource('estado-rj', {
 				type: 'geojson',
 				data: '/estado-rj.geojson',
+				promoteId: 'CD_UF',
 				attribution: 'IBGE 2025'
+			});
+
+			map.addLayer({
+				id: 'area-estado',
+				type: 'fill',
+				source: 'estado-rj',
+				paint: {
+					'fill-opacity': 0
+				}
 			});
 
 			map.addLayer({
@@ -92,38 +105,12 @@
 
 		// Remove o destaque do bairro ativo e esconde o popup
 		function clearHighlight() {
-			if (activeNeighborhoodId === undefined) return;
+			if (!activeFeature) return;
 
-			map.removeFeatureState(
-				{ source: 'bairros', id: activeNeighborhoodId },
-				'hover'
-			);
+			map.removeFeatureState(activeFeature, 'hover');
 
 			popup.remove();
-			activeNeighborhoodId = undefined;
-		}
-
-		// Destaca o bairro sob o cursor e mostra o popup com o nome
-		function highlightNeighborhood(
-			id: string | number, 
-			name: string, 
-			lngLat: [number,number]
-		) {
-			clearHighlight();
-
-			activeNeighborhoodId = id;
-
-			map.setFeatureState(
-				{ source: 'bairros', id: activeNeighborhoodId },
-				{ hover: true }
-			);
-
-			// Mostra o nome e acompanha o cursor
-			popup
-				.setText(name)
-				.setLngLat(lngLat)
-				.addTo(map)
-				.trackPointer();
+			activeFeature = undefined;
 		}
 		
 		// Adiciona controles de zoom e rotação
@@ -135,24 +122,41 @@
 			addNeighborhoodLayers();
 		});
 
-		// Destaca o bairro sob o mouse
-		map.on('mousemove', 'area-bairros', (event) => {
-			const feature = event.features?.[0];
-			const id = feature?.id;
-			const name = feature?.properties?.nome;
+		
+		const interactiveLayers = ['area-bairros', 'area-estado'];
+		map.on('mousemove', interactiveLayers, (event) => {
+			const features = event.features ?? [];
 
-			// Evita destacar o mesmo bairro novamente
-			if (id === undefined || id === activeNeighborhoodId) return;
+			const feature =
+				features.find(f => f.source === 'bairros') ??
+				features.find(f => f.source === 'estado-rj');
 
-			// Destaca o bairro e mostra o popup com o nome
-			highlightNeighborhood(id, name ?? 'Bairro', [
-				event.lngLat.lng,
-				event.lngLat.lat
-			]);
+			if (!feature || feature.id === undefined) return;
+
+			const { id, source, properties } = feature;
+
+			if (activeFeature?.source === source && activeFeature.id === id)
+				return;
+
+			clearHighlight();
+
+			activeFeature = { source, id };
+
+			if (source === 'bairros') {
+				map.setFeatureState(activeFeature, { hover: true });
+			}
+
+			const name = properties.nome ?? properties.NM_UF;
+
+			popup
+				.setText(name)
+				.setLngLat(event.lngLat)
+				.addTo(map)
+				.trackPointer();
 		});
 
 		// Remove o destaque ao sair dos bairros
-		map.on('mouseleave', 'area-bairros', clearHighlight);
+		map.on('mouseleave', interactiveLayers, clearHighlight);
 
 		// Limpa os recursos quando o componente for destruído
 		return () => {
