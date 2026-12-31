@@ -14,8 +14,13 @@
 		// Cria o mapa centralizado no Rio de Janeiro
 		const map = new MapLibreMap({
 			container,
-			center: [-43.2, -22.93], // [longitude, latitude]
-			zoom: 11,
+			bounds: [
+				[-44.88932, -23.36893], // Southwest
+				[-40.95794, -20.76321]  // Northeast
+			],
+			fitBoundsOptions: {
+				padding: 40
+			},
 			style: 'https://tiles.openfreemap.org/styles/positron'
 		});
 
@@ -27,13 +32,32 @@
 		});
 
 		let activeNeighborhoodId: string | number | undefined;
-		
+
+		// Adiciona as camadas do estado do RJ
+		function addStateLayers() {
+			map.addSource('estado-rj', {
+				type: 'geojson',
+				data: '/estado-rj.geojson',
+				attribution: 'IBGE 2025'
+			});
+
+			map.addLayer({
+				id: 'limites-estado',
+				type: 'line',
+				source: 'estado-rj',
+				paint: {
+					'line-color': '#dc2626',
+					'line-width': 3
+				}
+			});
+		}
+
 		// Adiciona as camadas de bairros ao mapa
 		function addNeighborhoodLayers() {
 			// Carrega os dados dos bairros
 			map.addSource('bairros', {
 			type: 'geojson',
-			data: '/bairros.geojson',
+			data: '/bairros-rj.geojson',
 			promoteId: 'codbairro',
 			attribution: 'Bairros © Prefeitura do Rio / IPP'
 			});
@@ -106,7 +130,10 @@
 		map.addControl(new NavigationControl(), 'top-right');
 		
 		// Inicializa as camadas quando o mapa carregar
-		map.once('load', addNeighborhoodLayers);
+		map.once('load', () => {
+			addStateLayers();
+			addNeighborhoodLayers();
+		});
 
 		// Destaca o bairro sob o mouse
 		map.on('mousemove', 'area-bairros', (event) => {
