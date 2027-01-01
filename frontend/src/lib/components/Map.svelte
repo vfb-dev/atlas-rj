@@ -131,40 +131,40 @@
 
 		// Destaca a região sob o cursor e mostra o popup
 		function handleMouseMove(event: MapLayerMouseEvent) {
-			// Obtém o bairro abaixo do cursor
-			const feature = event.features?.[0];
+			const features = event.features ?? [];
+
+			// Prioriza bairros sobre o estado
+			const feature =
+				features.find(f => f.source === 'bairros') ??
+				features.find(f => f.source === 'estado-rj');
 
 			if (!feature || feature.id === undefined) return;
 
-			// Verifica se o bairro já está destacado
-			const isSameFeature = activeFeature?.id === feature.id;
+			const { source, id, properties } = feature;
 
-			if (isSameFeature) {
-				popup.setLngLat(event.lngLat);
+			// Evita processar a mesma região novamente
+			if (activeFeature?.source === source && activeFeature.id === id)
 				return;
-			}
 
-			// Remove o destaque anterior
 			clearHighlight();
 
-			// Define o novo bairro ativo
-			activeFeature = {
-				source: feature.source,
-				id: feature.id
-			};
+			activeFeature = { source, id };
 
-			// Destaca o bairro no mapa
-			map.setFeatureState(activeFeature, {
-				hover: true
-			});
+			// Destaca apenas os bairros
+			if (source === 'bairros') {
+				map.setFeatureState(activeFeature, { hover: true });
+			}
 
-			// Exibe o nome do bairro no popup
-			const neighborhoodName = feature.properties?.nome ?? '';
+			// Identifica o nome da região
+			const name = source === 'bairros'
+				? properties.nome
+				: properties.NM_UF;
 
 			popup
-				.setText(String(neighborhoodName))
+				.setText(name)
 				.setLngLat(event.lngLat)
-				.addTo(map);
+				.addTo(map)
+				.trackPointer();
 		}
 
 
@@ -178,7 +178,7 @@
 		});
 
 		// Destaca o região sob o cursor e mostra o popup
-		map.on('mousemove', 'area-bairros', handleMouseMove);
+		map.on('mousemove', INTERACTIVE_LAYERS, handleMouseMove);
 
 		// Remove o destaque quando o cursor sai da região
 		map.on('mouseleave', INTERACTIVE_LAYERS, clearHighlight);
